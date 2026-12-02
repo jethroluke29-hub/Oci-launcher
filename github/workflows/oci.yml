@@ -1,0 +1,30 @@
+name: oci-launch
+on:
+  schedule:
+    - cron: "7 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: oci-launch
+  cancel-in-progress: false
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write Oracle settings
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_SSH_PUB: ${{ secrets.OCI_SSH_PUB }}
+        run: |
+          mkdir -p ~/.oci ~/.ssh
+          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
+          chmod 600 ~/.oci/key.pem
+          printf '%s\n' "$OCI_CONFIG" | sed -E 's|^[[:space:]]*key_file[[:space:]]*=.*|key_file=/home/runner/.oci/key.pem|' > ~/.oci/config
+          printf '%s\n' "$OCI_SSH_PUB" > ~/.ssh/oracle_key.pub
+      - name: Run launcher
+        run: |
+          timeout 340m python3 oci_launch.py || test $? -eq 124
